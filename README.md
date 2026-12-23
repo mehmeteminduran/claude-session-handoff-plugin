@@ -46,7 +46,7 @@ A single `HANDOFF.md` collapses all three into one document and loses fidelity. 
 
 When Claude Code's context fills up, it summarizes older turns to make room. Summarization is lossy: decisions and dead-ends from the first half of a session can disappear into a five-sentence summary. Run `/handoff` at natural checkpoints and before a manual `/compact`. After a compaction, ask Claude to read the handoff file to recover what the summary dropped.
 
-The plugin does not do this for you. Version 0.1.0 stopped a compaction when there was no fresh handoff; from version 0.2.0 on, it no longer does.
+The plugin does not do this for you. Version 0.1.0 stopped a compaction when there was no fresh handoff; later versions do not.
 
 ---
 
@@ -65,11 +65,11 @@ Three tools, one task. The PR description practically writes itself from the "Ke
 
 Copy the `.cursor` folder of this repo into any project you open with Cursor. Cursor then offers `/handoff`, `/resume` and `/handoffs` as project commands. They read and write the same files as the Claude Code plugin.
 
-To make the protocol available in normal Cursor chats too, create a project rule and paste in the contents of [the handoff protocol](codex/handoff-protocol.md).
+To make the protocol available in normal Cursor chats too, create a project rule and paste in the contents of the handoff protocol file in the `codex` folder.
 
 ## Codex
 
-Add the contents of [the handoff protocol](codex/handoff-protocol.md) to the project instructions file that Codex reads. After that, tell Codex "resume auth-jwt-rotation" or "handoff auth-jwt-rotation" in plain words, and it follows the same protocol and file format.
+Add the contents of the handoff protocol file in the `codex` folder to the project instructions file that Codex reads. After that, tell Codex "resume auth-jwt-rotation" or "handoff auth-jwt-rotation" in plain words, and it follows the same protocol and file format.
 
 ---
 
@@ -96,6 +96,21 @@ By default, no. A handoff is working state for one person's in-flight task, and 
 Slug rules: lowercase, spaces and `/` become `-`, anything outside `[a-z0-9._-]` is stripped, and repeated hyphens become one.
 
 When a task is finished, `/handoff` writes "None — task complete" under Next Steps and `/resume` offers to delete the file, so finished sessions do not pile up.
+
+---
+
+## Troubleshooting
+
+- **`/resume` opens the conversation picker:** use `/session-handoff:resume`.
+- **No handoff file is found:** run `/handoffs` to see which sessions exist. The files are looked up in the top-level folder of the repo you are in.
+- **`/resume` reports a mismatch:** the branch or the files changed after the handoff was saved. Check the difference, then carry on or save a new handoff.
+- **`/resume` asks before doing the next step:** the file is tracked by git, or the step is risky. This is intended.
+
+## Privacy and support
+
+The plugin sends nothing anywhere itself and has no server. When you run `/handoff`, Claude writes a summary of the current session to a file in your repo, where you can read, edit or delete it. It is not saved unless you ask.
+
+For questions, bugs or security concerns, open an issue on the GitHub repo or write to the author's email address in the plugin manifest.
 
 ---
 
