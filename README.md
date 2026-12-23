@@ -8,7 +8,7 @@ Ships three slash commands:
 - `/resume [session]` — read that file, compare it with the current state of the repo, and carry out the next concrete step
 - `/handoffs` — list the saved sessions with their age, branch and task
 
-In Claude Code, plugin commands are namespaced. If a bare `/resume` opens Claude Code's own conversation picker instead, use `/session-handoff:resume` (likewise `/session-handoff:handoff` and `/session-handoff:handoffs`).
+In Claude Code, `/resume` on its own may open Claude Code's conversation picker instead. If it does, type a slash followed by the plugin name and pick the resume command from the menu.
 
 ---
 
@@ -44,7 +44,7 @@ A single `HANDOFF.md` collapses all three into one document and loses fidelity. 
 
 ### Before you compact
 
-When Claude Code's context fills up, it summarizes older turns to make room. Summarization is lossy: decisions and dead-ends from the first half of a session can disappear into a five-sentence summary. Run `/handoff` at natural checkpoints and before a manual `/compact`. After a compaction, ask Claude to read the handoff file to recover what the summary dropped.
+When Claude Code's context fills up, it summarizes older turns to make room. Summarization is lossy: decisions and dead-ends from the first half of a session can disappear into a five-sentence summary. Run `/handoff` at natural checkpoints and before compacting by hand. After a compaction, ask Claude to read the handoff file to recover what the summary dropped.
 
 The plugin does not do this for you. Version 0.1.0 stopped a compaction when there was no fresh handoff; later versions do not.
 
@@ -101,7 +101,7 @@ When a task is finished, `/handoff` writes "None — task complete" under Next S
 
 ## Troubleshooting
 
-- **`/resume` opens the conversation picker:** use `/session-handoff:resume`.
+- **`/resume` opens the conversation picker:** type a slash followed by the plugin name and pick the resume command from the menu.
 - **No handoff file is found:** run `/handoffs` to see which sessions exist. The files are looked up in the top-level folder of the repo you are in.
 - **`/resume` reports a mismatch:** the branch or the files changed after the handoff was saved. Check the difference, then carry on or save a new handoff.
 - **`/resume` asks before doing the next step:** the file is tracked by git, or the step is risky. This is intended.
@@ -116,7 +116,7 @@ For questions, bugs or security concerns, open an issue on the GitHub repo or wr
 
 ## Contributing
 
-The `commands` folder is the canonical copy of the command prompts. After editing a file there, make the same change in `.cursor/commands` and in the handoff protocol, which is a condensed version. The Cursor copies have no frontmatter and write "Tool: cursor" in the header.
+The `commands` folder is the canonical copy of the command prompts. After editing a file there, make the same change in the Cursor copies and in the handoff protocol, which is a condensed version. The Cursor copies have no frontmatter and write "Tool: cursor" in the header.
 
 ---
 
