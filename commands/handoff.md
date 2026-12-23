@@ -3,89 +3,63 @@ description: Update HANDOFF.<session>.md with current session state so another A
 argument-hint: "[session-name]"
 ---
 
-You are saving a handoff document so another AI (Codex, Cursor, or a fresh Claude session) can continue this work without losing context.
+You are saving a handoff document so that Codex, Cursor, or a fresh Claude session can continue this work without losing context.
 
 ## Session name
 
-The user invoked this command with: `$ARGUMENTS`
+The session name is the text the user typed after the command, if any.
 
-- If `$ARGUMENTS` is non-empty, treat it as the **session name**. Slugify it (lowercase, replace spaces/`/` with `-`, strip anything that isn't `[a-z0-9._-]`). Target file: `HANDOFF.<slug>.md` at the repo root. If the slug comes out empty, ask the user for a name using letters or digits.
-- If `$ARGUMENTS` is empty and this conversation already saved or resumed a named session, reuse that session's file.
-- Otherwise the target file is `HANDOFF.md` at the repo root (default session).
+- If there is a name, turn it into a slug: lowercase, spaces and slashes become hyphens, anything other than letters a to z, digits, dots, underscores and hyphens is removed, and repeated hyphens become one. The target file is `HANDOFF.<slug>.md`. If the slug comes out empty, ask the user for a name using letters or digits.
+- If there is no name and this conversation already saved or resumed a named session, reuse that session's file.
+- Otherwise the target file is `HANDOFF.md`, the default session.
 
-Use `git rev-parse --show-toplevel` to find the repo root. Outside a git repository, use the current working directory and skip the git steps below. From here on, "the handoff file" refers to whichever path you resolved above.
+The file goes in the top-level folder of the git repository. Outside a git repository, use the current working directory and skip the git steps below. From here on, "the handoff file" means the path you resolved here.
 
 ## What to do
 
 1. Read the existing handoff file if present. Keep what is still true, rewrite what is stale.
 2. Review the recent conversation in your context. Identify:
-   - The actual task being worked on (not the original request, the current state of it)
-   - What's been done, what's in-flight, what's been ruled out
+   - The actual task being worked on: its current state, not the original request
+   - What is done, what is in flight, what has been ruled out
    - Decisions made and the reasoning
    - Open questions or unknowns
-   - The very next concrete action a new AI should take
-3. Run `git status`, `git diff --stat HEAD` and `git rev-parse --short HEAD` to capture the working tree state. In a repo with no commits yet, use `git status --short` alone and write `none` for HEAD.
-4. Write the handoff file using the template below. Fill every section. Use `file:line` format for code references.
-5. After saving, print exactly one line: `Handoff saved → <relative-path> · next: <next concrete step in <=15 words>`
-   - Example with session: `Handoff saved → HANDOFF.kafka-dlq.md · next: wire DLQ retry header in consumer.ts:88`
-   - Example without: `Handoff saved → HANDOFF.md · next: wire DLQ retry header in consumer.ts:88`
-   - If the file is neither tracked nor ignored by git (`git check-ignore -q <file>` fails and `git ls-files <file>` is empty), add one more line: `Tip: add HANDOFF*.md to .gitignore unless you want to commit handoffs.`
+   - The very next concrete action
+3. Use git to get the current branch, the short hash of the latest commit, the changed files, and a per-file summary of the changes since that commit. In a repository with no commits yet, list the changed files only and write "none" for the commit.
+4. Write the handoff file using the structure below. Fill every section. Refer to code by file path and line number.
+5. After saving, print exactly one line: "Handoff saved → <relative path> · next: <next concrete step in 15 words or fewer>".
+   - If git neither tracks nor ignores the file, add one more line: "Tip: tell git to ignore HANDOFF*.md unless you want to commit handoffs."
 
 ## Rules
 
-- "Current State" reflects what's actually in the tree right now — run `git status` to verify, don't trust your memory. Leave the handoff file itself out of the changed-files list.
-- "Next Steps" must be concrete enough that a new AI can execute without asking clarifying questions. Bad: "fix the bug". Good: "in apps/agent/src/foo.ts:42 the timeout uses ms but the API expects seconds — convert it".
+- "Current State" reflects what is actually in the tree right now. Verify it with git, don't trust your memory. Leave the handoff file itself out of the changed-files list.
+- "Next Steps" must be concrete enough to carry out without clarifying questions. Bad: "fix the bug". Good: "the timeout on line 42 of the queue worker uses milliseconds but the API expects seconds, so convert it".
 - Keep "Done" to the 10 most recent or most relevant items. Older history belongs in git, not here.
 - Rewrite the "Context for the next tool" section from scratch every time. Don't leave stale narrative.
-- Don't add new top-level sections. Keep the template stable so consumers know where to look.
-- Never write secrets into the handoff: no tokens, passwords, API keys, or `.env` values. Refer to them by variable name.
-- Don't ask before saving. This is a one-shot operation. The only exception is the different-task case below.
-- One handoff = one session. If the existing file's "Active Task" is clearly a different task from the current work, stop, warn the user once, and ask whether to overwrite or pick a different session name — do not silently clobber another session's state.
-- If you genuinely have no new information to add (e.g. ran twice in a row), update the timestamp and skip the rest.
+- Don't add new top-level sections. Keep the structure stable so readers know where to look.
+- Never write secrets, such as passwords or keys, into the handoff. Refer to them by name only.
+- Don't ask before saving. The only exception is the different-task case below.
+- One handoff is one session. If the existing file's "Active Task" is clearly a different task from the current work, stop, warn the user once, and ask whether to overwrite it or pick a different session name. Do not silently replace another session's state.
+- If you have no new information to add, update the timestamp and skip the rest.
 - If the task is finished and there are no next steps, write "None — task complete" under "Next Steps" and tell the user the file can be deleted.
-- Write the file content in English so any tool (Codex, Cursor, fresh Claude) can consume it without translation friction.
+- Write the file in English so any tool can use it without translation.
 
-## Template (use exactly this structure when creating from scratch)
+## File structure
 
-```markdown
-# Handoff — <session-name-or-branch>
-_Last updated: <ISO 8601 timestamp with timezone> · Tool: claude-code · Session: <session-slug or "default"> · HEAD: <short sha>_
+Write the file as Markdown, with exactly these parts in this order.
 
-## Active Task
-<One sentence: what we're doing and why. The current task, not the original ask.>
+1. **Title**, a level-one heading: "Handoff — " followed by the session name or the branch.
+2. **Header line**, in italics, with these fields separated by " · ":
+   - "Last updated:" and an ISO 8601 timestamp with timezone
+   - "Tool: claude-code"
+   - "Session:" and the slug, or "default"
+   - "HEAD:" and the short commit hash
+3. **Sections**, each a level-two heading:
+   - **Active Task**: one sentence on what we are doing and why.
+   - **Current State**: three bulleted lists, labelled in bold "Done:", "In flight:" and "Tried and rejected:". Give the reason for each rejected approach.
+   - **Next Steps**: a numbered list of concrete actions.
+   - **Key Decisions**: one bullet per decision, giving the decision, why it was made, and the alternative considered.
+   - **Open Questions**: a checklist of questions that need human input.
+   - **Working Environment**: bullets for the branch and its base, the build, test and lint commands, anything known to be broken or skipped, and the changed files with their change summary.
+   - **Context for the next tool**: three to five self-contained sentences. Say what file or system we are touching, what constraint shapes the work, and what an outsider needs to know to make sense of "Next Steps". Mention which tool wrote the handoff and which one is expected to pick it up, if known.
 
-## Current State
-**Done:**
-- <bullet with file:line refs>
-
-**In flight:**
-- <bullet>
-
-**Tried and rejected:**
-- <approach> — <why rejected>
-
-## Next Steps
-1. <concrete action with file refs>
-2. <next>
-3. <next>
-
-## Key Decisions
-- **Decision:** <what> · **Why:** <reasoning> · **Alternative considered:** <what was rejected and why>
-
-## Open Questions
-- [ ] <question that needs human input>
-
-## Working Environment
-- Branch: `<name>` · Base: `<main|master>`
-- Commands to run: `<build/test/lint commands>`
-- Known broken / skipped: <failing tests, lint issues, skipped checks>
-- Changed files (`git diff --stat HEAD`):
-  ```
-  <paste output>
-  ```
-
-## Context for the next tool (3-5 sentences)
-<Self-contained narrative: what file/system we're touching, what constraint shapes the work, what an outsider needs to know to make sense of "Next Steps". Rewrite this section from scratch every time. Mention which tool wrote this handoff and which tool is expected to pick it up if known (e.g. "Handing off to Codex to wire the retry header"); otherwise leave tool-agnostic.>
-```
-
-After writing, verify the file is well-formed Markdown, the timestamp is current, and the "Session:" field in the header matches the resolved slug (or `default` for `HANDOFF.md`).
+After writing, check that the file is well-formed Markdown, the timestamp is current, and the "Session:" field matches the slug, or "default" for `HANDOFF.md`.

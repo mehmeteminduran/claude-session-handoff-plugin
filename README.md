@@ -2,10 +2,10 @@
 
 A Claude Code plugin that lets you **hand off** an in-flight task from one AI tool to another — Claude Code → Codex, Codex → Cursor, Cursor → a fresh Claude session — without losing decisions, dead-ends, or "what to do next." Sessions are named, so multiple parallel threads of work can coexist in the same repo.
 
-Ships:
+Ships three slash commands:
 
 - `/handoff [session]` — write the current session's state into `HANDOFF.<session>.md`
-- `/resume [session]` — read that file, reconcile with `git status`, and execute the next concrete step
+- `/resume [session]` — read that file, compare it with the current state of the repo, and carry out the next concrete step
 - `/handoffs` — list the saved sessions with their age, branch and task
 
 In Claude Code, plugin commands are namespaced. If a bare `/resume` opens Claude Code's own conversation picker instead, use `/session-handoff:resume` (likewise `/session-handoff:handoff` and `/session-handoff:handoffs`).
@@ -26,7 +26,7 @@ The default workaround is **"copy the conversation into the next tool."** That f
 
 - **Active Task** — one sentence, current state of the work (not the original ask)
 - **Current State** — what's done, what's in flight, what was tried and rejected
-- **Next Steps** — concrete actions with `file:line` references
+- **Next Steps** — concrete actions with file and line references
 - **Key Decisions** — the *why*, including alternatives that were ruled out
 - **Working Environment** — branch, base, build/test commands, dirty files
 
@@ -46,92 +46,40 @@ A single `HANDOFF.md` collapses all three into one document and loses fidelity. 
 
 When Claude Code's context fills up, it summarizes older turns to make room. Summarization is lossy: decisions and dead-ends from the first half of a session can disappear into a five-sentence summary. Run `/handoff` at natural checkpoints and before a manual `/compact`. After a compaction, ask Claude to read the handoff file to recover what the summary dropped.
 
-The plugin does not do this for you. It contains only slash commands: no hooks, no scripts and no MCP servers. Versions 0.1.0 to 0.3.1 included a hook that checked for a fresh handoff before compaction; it was removed in 0.4.0.
+The plugin does not do this for you. Version 0.1.0 stopped a compaction when there was no fresh handoff; from version 0.2.0 on, it no longer does.
 
 ---
 
 ## Example flow
 
-```text
-# In Claude Code, mid-refactor
-> /handoff auth-jwt-rotation
-Handoff saved → HANDOFF.auth-jwt-rotation.md · next: replace JWKS cache TTL in auth/jwt.ts:142
+1. In Claude Code, mid-refactor, you run `/handoff auth-jwt-rotation`. Claude writes `HANDOFF.auth-jwt-rotation.md` and prints the next step: change how long the signing keys are cached.
+2. You open Codex in the same repo and say "resume auth-jwt-rotation". Codex reads the file, prints the task and the next step, and does it.
+3. You tell Codex "handoff auth-jwt-rotation". It updates the same file. The next step is now an integration test.
+4. Back in Claude Code, possibly hours later, you run `/resume auth-jwt-rotation` and carry on from there.
 
-# Switch to Codex in the same repo (see "Codex" below for setup)
-$ codex
-> resume auth-jwt-rotation
-Resuming from HANDOFF.auth-jwt-rotation.md (updated 2m ago, written by claude-code)
-Task: rotate JWT signing keys without invalidating live sessions
-Next: replace JWKS cache TTL in auth/jwt.ts:142
-
-# Codex executes the next step, hands back
-> handoff auth-jwt-rotation
-Handoff saved → HANDOFF.auth-jwt-rotation.md · next: add jwks-rotation integration test in test/auth.spec.ts
-
-# Back in Claude Code, possibly hours later
-> /resume auth-jwt-rotation
-Resuming from HANDOFF.auth-jwt-rotation.md (updated 1h ago, written by codex)
-...
-```
-
-Three tools, one task, zero context loss. The PR description practically writes itself from the handoff file's "Key Decisions" section.
+Three tools, one task. The PR description practically writes itself from the "Key Decisions" section.
 
 ---
 
-## Install
+## Cursor
 
-```text
-/plugin marketplace add mehmeteminduran/claude-session-handoff-plugin
-/plugin install session-handoff@eduran-marketplace
-```
+Copy the `.cursor` folder of this repo into any project you open with Cursor. Cursor then offers `/handoff`, `/resume` and `/handoffs` as project commands. They read and write the same files as the Claude Code plugin.
 
-Local development (before pushing to GitHub):
-
-```text
-/plugin marketplace add C:/Users/you/path/to/claude-session-handoff-plugin
-/plugin install session-handoff@eduran-marketplace
-```
-
-After install, the three slash commands are available globally.
-
-## Cursor commands and rules
-
-Cursor does not install Claude Code plugins directly, but this repo also ships a Cursor-native version of the workflow:
-
-```text
-.cursor/commands/handoff.md
-.cursor/commands/resume.md
-.cursor/commands/handoffs.md
-cursor/session-handoff-rule.md
-```
-
-Copy the `.cursor` directory into any project you open with Cursor. To make the handoff protocol available in normal chats too, also copy `cursor/session-handoff-rule.md` to `.cursor/rules/session-handoff.mdc` in that project; Cursor only loads rules with the `.mdc` extension. After that, Cursor exposes the commands as project slash commands:
-
-```text
-/handoff auth-jwt-rotation
-/resume auth-jwt-rotation
-/handoffs
-```
-
-The Cursor commands read and write the same `HANDOFF.md` / `HANDOFF.<session>.md` files as the Claude Code plugin, so sessions can move between Claude Code, Cursor, Codex, and fresh AI sessions.
+To make the protocol available in normal Cursor chats too, create a project rule and paste in the contents of [the handoff protocol](codex/handoff-protocol.md).
 
 ## Codex
 
-Codex reads project instructions from `AGENTS.md`. Append the contents of [codex/handoff-protocol.md](codex/handoff-protocol.md) to the `AGENTS.md` at the root of your project. After that, tell Codex `resume auth-jwt-rotation` or `handoff auth-jwt-rotation` in plain words and it follows the same protocol and file format.
+Add the contents of [the handoff protocol](codex/handoff-protocol.md) to the project instructions file that Codex reads. After that, tell Codex "resume auth-jwt-rotation" or "handoff auth-jwt-rotation" in plain words, and it follows the same protocol and file format.
 
 ---
 
 ## Should handoff files be committed?
 
-By default, no. A handoff is working state for one person's in-flight task, and it changes on every `/handoff`. Add this to your project's `.gitignore`:
+By default, no. A handoff is working state for one person's in-flight task, and it changes on every `/handoff`. Tell git to ignore `HANDOFF*.md` in your project.
 
-```text
-HANDOFF*.md
-```
+`/handoff` prints a one-line tip when git neither ignores nor tracks the file it wrote. Commit a handoff only when you mean to pass the task to someone else through the repo. `/resume` treats a tracked handoff file with more caution: it shows the next step and asks before carrying it out, because the file may have come from a clone or pull rather than from your own session.
 
-`/handoff` prints a one-line tip when the file it wrote is neither ignored nor tracked. Commit a handoff only when you mean to pass the task to someone else through the repo. `/resume` treats a tracked handoff file with more caution: it shows the next step and asks before running it, because the file may have come from a clone or pull rather than from your own session.
-
-`/handoff` is told to refer to tokens and keys by variable name only, but that is an instruction to a model, not a guarantee. Skim the file before you commit or share it.
+`/handoff` is told to refer to secrets by name only, but that is an instruction to a model, not a guarantee. Skim the file before you commit or share it.
 
 ---
 
@@ -145,7 +93,7 @@ HANDOFF*.md
 | `/resume dlq-bug`                | `HANDOFF.dlq-bug.md`                 |
 | `/resume` (no args)              | `HANDOFF.md`; if it is missing, the only other session, or a list to choose from |
 
-Slug rules: lowercase, spaces and `/` become `-`, anything outside `[a-z0-9._-]` is stripped.
+Slug rules: lowercase, spaces and `/` become `-`, anything outside `[a-z0-9._-]` is stripped, and repeated hyphens become one.
 
 When a task is finished, `/handoff` writes "None — task complete" under Next Steps and `/resume` offers to delete the file, so finished sessions do not pile up.
 
@@ -153,7 +101,7 @@ When a task is finished, `/handoff` writes "None — task complete" under Next S
 
 ## Contributing
 
-`commands/` is the canonical copy of the command prompts. After editing a file there, make the same change in `.cursor/commands/` and in `codex/handoff-protocol.md`, which is a condensed version. The Cursor copies have no frontmatter, no `$ARGUMENTS` placeholder, and write `Tool: cursor` in the header.
+The `commands` folder is the canonical copy of the command prompts. After editing a file there, make the same change in `.cursor/commands` and in the handoff protocol, which is a condensed version. The Cursor copies have no frontmatter and write "Tool: cursor" in the header.
 
 ---
 

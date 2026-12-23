@@ -1,7 +1,7 @@
 {
   "name": "session-handoff",
-  "description": "Session-based /handoff and /resume slash commands so Claude Code, Codex, and Cursor can hand work off to each other without losing context. Commands only: no hooks, scripts or MCP servers.",
-  "version": "0.4.1",
+  "description": "Session-based /handoff and /resume slash commands so Claude Code, Codex, and Cursor can hand work off to each other without losing context.",
+  "version": "0.2.0",
   "author": {
     "name": "Emin Duran",
     "email": "eminnduran@gmail.com"
