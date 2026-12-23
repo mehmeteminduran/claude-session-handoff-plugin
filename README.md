@@ -7,7 +7,6 @@ Ships:
 - `/handoff [session]` — write the current session's state into `HANDOFF.<session>.md`
 - `/resume [session]` — read that file, reconcile with `git status`, and execute the next concrete step
 - `/handoffs` — list the saved sessions with their age, branch and task
-- A **compaction guard**: a manual `/compact` is stopped until a fresh handoff exists, and after any compaction Claude is pointed back at the handoff file
 
 In Claude Code, plugin commands are namespaced. If a bare `/resume` opens Claude Code's own conversation picker instead, use `/session-handoff:resume` (likewise `/session-handoff:handoff` and `/session-handoff:handoffs`).
 
@@ -43,16 +42,11 @@ In a real codebase you're often juggling more than one thread:
 
 A single `HANDOFF.md` collapses all three into one document and loses fidelity. With `/handoff auth-refactor`, `/handoff dlq-bug`, `/handoff analytics-spike`, each thread keeps its own file (`HANDOFF.auth-refactor.md`, etc.) and you can resume whichever you want with `/resume auth-refactor`. Run `/handoffs` to see them all.
 
-### Why a compaction guard?
+### Before you compact
 
-When Claude Code's context fills up, it summarizes older turns to make room. Summarization is lossy. If you haven't run `/handoff` before that compaction fires, the decisions and dead-ends from the first half of the session can disappear into a five-sentence summary. The plugin does two things about it:
+When Claude Code's context fills up, it summarizes older turns to make room. Summarization is lossy: decisions and dead-ends from the first half of a session can disappear into a five-sentence summary. Run `/handoff` at natural checkpoints and before a manual `/compact`. After a compaction, ask Claude to read the handoff file to recover what the summary dropped.
 
-- **Before a manual `/compact`:** if no handoff file was updated in the last 10 minutes, the compaction is stopped and you are told to run `/handoff`, then `/compact` again.
-- **After any compaction, manual or automatic:** Claude is told which handoff file is freshest and how old it is, so it can re-read what the summary dropped.
-
-Automatic compaction is never blocked. Claude Code either skips a blocked auto-compaction without telling Claude why, or fails the request that triggered it, so blocking there does more harm than good. Run `/handoff` at natural checkpoints in a long session; that is what protects you when auto-compaction fires.
-
-One limit to know: the guard checks the freshest handoff file in the repo, whichever session it belongs to. A recent handoff for a different thread of work will satisfy it.
+The plugin does not do this for you. It contains only slash commands: no hooks, no scripts and no MCP servers. Versions 0.1.0 to 0.3.1 included a hook that checked for a fresh handoff before compaction; it was removed in 0.4.0.
 
 ---
 
@@ -98,7 +92,7 @@ Local development (before pushing to GitHub):
 /plugin install session-handoff@eduran-marketplace
 ```
 
-After install, the three slash commands are available globally and the hooks are registered automatically.
+After install, the three slash commands are available globally.
 
 ## Cursor commands and rules
 
@@ -108,10 +102,10 @@ Cursor does not install Claude Code plugins directly, but this repo also ships a
 .cursor/commands/handoff.md
 .cursor/commands/resume.md
 .cursor/commands/handoffs.md
-.cursor/rules/session-handoff.mdc
+cursor/session-handoff-rule.md
 ```
 
-Copy the `.cursor` directory into any project you open with Cursor. After that, Cursor exposes the commands as project slash commands:
+Copy the `.cursor` directory into any project you open with Cursor. To make the handoff protocol available in normal chats too, also copy `cursor/session-handoff-rule.md` to `.cursor/rules/session-handoff.mdc` in that project; Cursor only loads rules with the `.mdc` extension. After that, Cursor exposes the commands as project slash commands:
 
 ```text
 /handoff auth-jwt-rotation
@@ -119,13 +113,11 @@ Copy the `.cursor` directory into any project you open with Cursor. After that, 
 /handoffs
 ```
 
-The Cursor commands read and write the same `HANDOFF.md` / `HANDOFF.<session>.md` files as the Claude Code plugin, so sessions can move between Claude Code, Cursor, Codex, and fresh AI sessions. The Cursor rule keeps the handoff protocol available in normal chats too.
-
-Claude Code's compaction hooks have no Cursor equivalent, so the Cursor version ships commands and rules only.
+The Cursor commands read and write the same `HANDOFF.md` / `HANDOFF.<session>.md` files as the Claude Code plugin, so sessions can move between Claude Code, Cursor, Codex, and fresh AI sessions.
 
 ## Codex
 
-Codex reads project instructions from `AGENTS.md`. Append the contents of [codex/AGENTS.md](codex/AGENTS.md) to the `AGENTS.md` at the root of your project. After that, tell Codex `resume auth-jwt-rotation` or `handoff auth-jwt-rotation` in plain words and it follows the same protocol and file format.
+Codex reads project instructions from `AGENTS.md`. Append the contents of [codex/handoff-protocol.md](codex/handoff-protocol.md) to the `AGENTS.md` at the root of your project. After that, tell Codex `resume auth-jwt-rotation` or `handoff auth-jwt-rotation` in plain words and it follows the same protocol and file format.
 
 ---
 
@@ -140,19 +132,6 @@ HANDOFF*.md
 `/handoff` prints a one-line tip when the file it wrote is neither ignored nor tracked. Commit a handoff only when you mean to pass the task to someone else through the repo. `/resume` treats a tracked handoff file with more caution: it shows the next step and asks before running it, because the file may have come from a clone or pull rather than from your own session.
 
 `/handoff` is told to refer to tokens and keys by variable name only, but that is an instruction to a model, not a guarantee. Skim the file before you commit or share it.
-
----
-
-## Configuration
-
-The compaction guard reads two environment variables:
-
-| Variable                  | Default | Effect                                                                                  |
-| ------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `HANDOFF_STALE_SECONDS`   | `600`   | A manual `/compact` is stopped when the freshest `HANDOFF*.md` at the repo root is older. |
-| `HANDOFF_GUARD`           | `on`    | Set to `off` to disable both hooks.                                                     |
-
-Set them in your shell, under `env` in `~/.claude/settings.json` for every project, or under `env` in a project's `.claude/settings.json` for that project only.
 
 ---
 
@@ -174,15 +153,7 @@ When a task is finished, `/handoff` writes "None — task complete" under Next S
 
 ## Contributing
 
-`commands/` is the canonical copy of the command prompts. After editing a file there, run `bash scripts/sync-cursor.sh` to regenerate `.cursor/commands/`. Keep `codex/AGENTS.md` in step by hand; it is a condensed version.
-
----
-
-## Windows / Git Bash
-
-The compaction guard is a Bash script. On Windows it runs through Git Bash, which Claude Code locates via `CLAUDE_CODE_GIT_BASH_PATH` in `settings.json`. If you've already configured this for other hooks, no extra work is needed.
-
-If you fork the plugin and edit the hook on Windows, make sure your editor saves with **LF** line endings — the bundled `.gitattributes` enforces this, but some editors override it.
+`commands/` is the canonical copy of the command prompts. After editing a file there, make the same change in `.cursor/commands/` and in `codex/handoff-protocol.md`, which is a condensed version. The Cursor copies have no frontmatter, no `$ARGUMENTS` placeholder, and write `Tool: cursor` in the header.
 
 ---
 
