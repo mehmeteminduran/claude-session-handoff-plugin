@@ -87,14 +87,14 @@ Three tools, one task, zero context loss. The PR description practically writes 
 ## Install
 
 ```text
-/plugin marketplace add eminnduran/claude-handoff-plugin
+/plugin marketplace add mehmeteminduran/claude-session-handoff-plugin
 /plugin install session-handoff@eduran-marketplace
 ```
 
 Local development (before pushing to GitHub):
 
 ```text
-/plugin marketplace add C:/Users/you/path/to/claude-handoff-plugin
+/plugin marketplace add C:/Users/you/path/to/claude-session-handoff-plugin
 /plugin install session-handoff@eduran-marketplace
 ```
 

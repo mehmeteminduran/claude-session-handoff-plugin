@@ -1,5 +1,8 @@
 {
   "name": "eduran-marketplace",
+  "metadata": {
+    "description": "Plugins by Emin Duran for handing work off between AI coding tools."
+  },
   "owner": {
     "name": "Emin Duran",
     "email": "eminnduran@gmail.com"
@@ -9,7 +12,7 @@
       "name": "session-handoff",
       "source": "./",
       "description": "Session-based /handoff and /resume across Claude Code, Codex, and Cursor — with a /compact guard.",
-      "version": "0.3.0"
+      "version": "0.3.1"
     }
   ]
 }
